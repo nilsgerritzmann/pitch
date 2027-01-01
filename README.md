@@ -10,7 +10,7 @@ Plain HTML, CSS and JavaScript in `docs/`, no framework. GitHub Pages serves tha
 
 - Run locally: `python3 -m http.server -d docs`
 - After every change run `python3 build.py`. It rewrites `docs/sw.js` with a new version, otherwise installed apps keep the old files.
-- `tools/` holds the page that mixed the two music loops.
+- `tools/` holds the page that mixed the two music loops and `icon.py`, which draws the app icon.
 
 ## Credits
 
