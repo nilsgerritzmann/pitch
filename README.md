@@ -1,6 +1,6 @@
 # Pitch
 
-Ear training for your phone: notes, intervals, chords and frequencies in five classes that get harder. Each class opens when you pass the exam of the one before.
+Ear training for your phone: notes, intervals, chords, frequencies, chord progressions and rhythm in five classes that get harder. A daily mix of five rounds takes about ten minutes. Every class has twelve steps and an exam. It opens when you pass the exam of the one before.
 
 Open https://nilsgerritzmann.github.io/pitch/ and add it to your home screen. It works offline, is free and needs no account. Progress stays on the device.
 
@@ -19,3 +19,4 @@ Plain HTML, CSS and JavaScript in `docs/`, no framework. GitHub Pages serves tha
 - Drums: [Sonic Pi](https://sonic-pi.net) samples, CC0
 - Font: Geist, SIL Open Font License (`docs/fonts/LICENSE.txt`)
 - Icons: [Lucide](https://lucide.dev), ISC
+- Effects are written for this app and inspired by [React Bits](https://reactbits.dev)

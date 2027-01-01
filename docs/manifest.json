@@ -1,5 +1,5 @@
 {
- "name": "Pitch", "short_name": "Pitch", "description": "Train your ear: notes, intervals, chords and frequencies.",
+ "name": "Pitch", "short_name": "Pitch", "description": "Train your ear: notes, intervals, chords, frequencies, progressions and rhythm.",
  "id": "./", "start_url": "./", "scope": "./", "display": "standalone", "orientation": "portrait", "lang": "en",
  "background_color": "#0b0b0b", "theme_color": "#0b0b0b", "categories": ["music", "education"],
  "icons": [
