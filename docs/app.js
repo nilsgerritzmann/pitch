@@ -284,6 +284,9 @@ document.addEventListener('input',e=>{if(e.target.id==='fr')setV(+e.target.value
 let drag=false;const mv=e=>{const r=$('#fr').getBoundingClientRect();setV((e.clientX-r.left)/r.width)};
 document.addEventListener('pointerdown',e=>{if(state==='ask'&&Q[i].t==='freq'&&!e.target.closest('button,input')){drag=true;mv(e)}});addEventListener('pointermove',e=>{if(drag&&$('#fr'))mv(e)});addEventListener('pointerup',()=>drag=false);addEventListener('pointercancel',()=>drag=false);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){stop();clearTimeout(timer)}});
+/* iPhone, Home Screen: after iOS grows the window, fixed elements can stay short. Follow the real window height. */
+const full=()=>{const a=$('#app');if(!navigator.standalone)return;a.style.height='';if(innerHeight>a.clientHeight+1){a.style.bottom='auto';a.style.height=innerHeight+'px'}else a.style.bottom='';size()};
+addEventListener('resize',full);[300,1000,2000].forEach(t=>setTimeout(full,t));addEventListener('pageshow',full);document.addEventListener('visibilitychange',()=>document.hidden||full());
 addEventListener('resize',size);new ResizeObserver(size).observe(cv);document.querySelectorAll('#nav button').forEach(b=>b.insertAdjacentHTML('afterbegin',ic(b.dataset.v)));size();if(saved.intro){area=dueArea()||area;today()}else intro();requestAnimationFrame(frame);
 // Offline und auf dem Home-Bildschirm
 if('serviceWorker'in navigator&&location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker?.register('sw.js').catch(()=>{});
