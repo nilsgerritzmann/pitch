@@ -134,9 +134,11 @@ function learn(k,ok){const t=typ(k),a=item(k,k.a),D=day(),s=stat[t][a]??=[0,0],d
  else{rep[t][a]=[D+1,0];const b=item(k,k.said);if(a!==b){const c=conf[t][a]??={};c[b]=(c[b]||0)+1}}save()}
 // Was heute dran ist, mit der Klasse, in der es vorkommt
 const home=(t,a)=>{const has=c=>t==='freq'||(K[c][t]||[]).some(x=>String(t==='ton'?x%12:x)===a);return t==='abs'?4:has(klasse)&&!(t==='ton'&&klasse===4)?klasse:[0,1,2,3,4].find(has)};
-const due=area=>Object.keys(rep).filter(t=>t===area||t==='abs'&&area==='ton').flatMap(t=>Object.entries(rep[t]).filter(([,r])=>r[0]<=day()).sort((x,y)=>x[1][0]-y[1][0]).map(([a])=>({a:t==='akkord'?a:+a,c:home(t,a)})));
+const due=area=>Object.keys(rep).filter(t=>t===area||t==='abs'&&area==='ton').flatMap(t=>Object.entries(rep[t]).filter(([,r])=>r[0]<=day()).sort((x,y)=>x[1][0]-y[1][0]).map(([a])=>({a:t==='akkord'?a:+a,c:home(t,a)}))).filter(x=>x.c<=top_());
 const dueArea=()=>['ton','intervall','akkord','freq'].map(a=>[a,due(a).length]).filter(x=>x[1]).sort((x,y)=>y[1]-x[1])[0]?.[0];
-let voice=saved.sound,klasse=saved.klasse,area=saved.area,focus=null,Q=[],i=0,res=[],val=.5,timer,state='today';
+// Eine Klasse öffnet sich erst mit der bestandenen Prüfung der Klasse davor
+const PASS=8,top_=()=>{let c=0;while(c<4&&done[c].test>=PASS)c++;return c};
+let voice=saved.sound,klasse=Math.min(saved.klasse,top_()),area=saved.area,focus=null,Q=[],i=0,res=[],val=.5,timer,state='today';
 const words=(t,o=0)=>t.split(' ').map((w,j)=>`<span class="w" style="--i:${j+o}">${w}</span>`).join(' ');
 const name=k=>k.t==='akkord'?CH[k.a][0]:k.t==='ton'?spell(k.key,k.a):k.t==='intervall'?(k.short&&k.a<5?'Third':IV[k.a]):ft(k.a);
 const color=k=>k.t==='akkord'?CH[k.a][1]:k.t==='ton'?NP[k.a%5]:k.t==='intervall'?NP[(k.a+2)%5]:(k.a<500?'glut':k.a<2500?'duene':'daemmer');
@@ -165,6 +167,7 @@ const IC={backup:'<path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4
  again:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
  cmp:'<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',
  x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+ lock:'<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
  check:'<path d="M20 6 9 17l-5-5"/>',
  install:'<rect x="6" y="2" width="12" height="20" rx="2" ry="2"/><path d="M12 18h.01"/>',
  tour:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
@@ -172,15 +175,15 @@ const IC={backup:'<path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4
 const ic=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
 const nextArea=c=>Object.keys(AREA).find(a=>done[c][a]==null)||'test';
 const calmDown=v=>{state=v;stop();clearTimeout(timer);to.E=0;to.F=1.5;to.G=1;to.D=0;to.H=v==='classes'?0:1;const n=$('#nav');n.hidden=v==='ask';n.querySelectorAll('button').forEach(b=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'))};
-const desc=()=>area==='test'?'Ten questions from all four areas. Get eight right to pass the class.':K[klasse].d[area]+(due(area).length?` ${due(area).length>1?due(area).length+' sounds':'One sound'} you missed earlier ${due(area).length>1?'come':'comes'} first.`:'');
+const desc=()=>area==='test'?`Ten questions from all four areas. Get eight right to ${klasse<4&&klasse===top_()?'open '+K[klasse+1].n:'pass the class'}.`:K[klasse].d[area]+(due(area).length?` ${due(area).length>1?due(area).length+' sounds':'One sound'} you missed earlier ${due(area).length>1?'come':'comes'} first.`:'');
 const heroText=()=>`<h1>${words(AREA[area])}</h1><p class="soft">${desc()}</p><button class="pri" data-a="start">${ic('play')}Start</button>`;
 function today(){calmDown('today');pal(K[klasse].p);
  $('#m').innerHTML=`<button class="ic gear" data-a="settings" aria-label="Settings">${ic('gear')}</button><section class="home"><div id="hero">${heroText()}</div><div class="panel"><button data-a="view" data-v="classes">Class ${klasse+1}, ${K[klasse].n}</button><div>${Object.keys(AREA).map(a=>{const n=done[klasse][a];return`<button data-a="area" data-v="${a}" aria-pressed="${a===area}"><em style="${n==null?'':`color:${P[K[klasse].p][1]}`}">${ic(a)}</em>${AREA[a]}<span>${due(a).length?due(a).length+' to repeat':n==null?'':n+' of 10'}</span></button>`}).join('')}</div></div></section>`}
 function classes(){calmDown('classes');pal(K[klasse].p);
- $('#m').innerHTML=`<section class="cls">${K.map((k,j)=>{const n=Object.keys(done[j]).length,[a,b,c]=P[k.p];return`<button data-a="klasse" data-v="${j}" class="${j===klasse?'on':''}" style="--a:${a};--b:${b};--c:${c}">${ic('c'+j)}<b>${k.n}</b><span class="lang">${k.l}</span><span class="st">${n===5?'Passed':n?n+' of 5 lessons done':'Class '+(j+1)}</span></button>`}).join('')}</section>`}
+ const t=top_();$('#m').innerHTML=`<section class="cls">${K.map((k,j)=>{const shut=j>t,n=Object.keys(done[j]).length,[a,b,c]=P[k.p];return`<button data-a="klasse" data-v="${j}" class="${j===klasse?'on':shut?'shut':''}" style="--a:${a};--b:${b};--c:${c}">${ic(shut?'lock':'c'+j)}<b>${k.n}</b><span class="lang">${k.l}</span><span class="st">${shut?'After '+K[j-1].n:done[j].test>=PASS?'Passed':n?n+' of 5 lessons done':'Class '+(j+1)}</span></button>`}).join('')}</section>`}
 const rate=x=>Math.round(x[0]/x[1]*100),lab=(t,a)=>t==='freq'?ft(+a):t==='akkord'?CH[a][0]:t==='ton'?DS[a]:t==='abs'?NN[a]:IV[a].replace('Minor ','m').replace('Major ','M').replace('second','2').replace('third','3').replace('sixth','6').replace('seventh','7').replace('Fourth','P4').replace('Tritone','TT').replace('Fifth','P5').replace('Octave','P8');
 const say=(t,a)=>t==='freq'?ft(+a):t==='akkord'?CH[a][0]:t==='ton'?DEG[a]:t==='abs'?NN[a]:IV[a];
-function weakest(){let w;for(const t in stat)for(const a in stat[t]){const x=stat[t][a];if(x[1]>=4&&rate(x)<85&&(!w||rate(x)<rate(w.x)))w={t,a,x}}
+function weakest(){let w;for(const t in stat)for(const a in stat[t]){const x=stat[t][a];if(x[1]>=4&&rate(x)<85&&home(t,a)<=top_()&&(!w||rate(x)<rate(w.x)))w={t,a,x}}
  if(w){const m=Object.entries(conf[w.t][w.a]||{}).sort((x,y)=>y[1]-x[1])[0];if(m&&m[1]>1){w.b=m[0];w.n=m[1]}}return w}
 // Kurve über Wochen (Montag bis Sonntag) und Übungstage dieser Woche
 function weeks(){const wk=d=>Math.floor((d+3)/7),D=day(),now_=wk(D),W={};for(const d in days){const x=W[wk(+d)]??=[0,0];x[0]+=days[d][0];x[1]+=days[d][1]}
@@ -201,8 +204,8 @@ function progress(){calmDown('progress');to.D=.9;pal(K[klasse].p);const w=weakes
 function intro(step=0){state='intro';stop();$('#nav').hidden=true;to.E=0;to.F=1.5;to.D=0;to.H=1;if(step!==1)pal('daemmer');else pal('silber');
  const top=[`<h1>${words('Train your ear.')}</h1><p>Notes, intervals, chords and frequencies. Ten questions at a time, about two minutes.</p>`,
   `<h1>${words('Hear the difference.')}</h1><p>Tap both and listen. Hear nothing? Turn your volume up.</p><div class="words"><button data-a="demo" data-v="dur">Major</button><button data-a="demo" data-v="moll">Minor</button></div>`,
-  `<h1>${words('Where do you start?')}</h1><p>This sets your first class. You can switch any time.</p>`][step];
- $('#m').innerHTML=`<section class="intro"><div>${top}</div>${step<2?`<button class="pri" data-a="intro" data-v="${step+1}">Continue${ic('next')}</button>`:`<div class="pickone">${[['I’m new to this','Starts with big differences',0],['I play an instrument','Starts with more notes and chords',1],['My ear is trained','Starts with all twelve notes',2]].map(([a,b,c])=>`<button data-a="level" data-v="${c}"><b>${a}</b><span>${b}</span></button>`).join('')}</div>`}</section>`}
+  `<h1>${words('Where do you start?')}</h1><p>Five classes. Each exam you pass opens the next one.</p>`][step];
+ $('#m').innerHTML=`<section class="intro"><div>${top}</div>${step<2?`<button class="pri" data-a="intro" data-v="${step+1}">Continue${ic('next')}</button>`:`<div class="pickone">${[['I’m new to this','Starts with major and minor',0],['My ear is trained','Goes straight to the first exam',1]].map(([a,b,c])=>`<button data-a="level" data-v="${c}"><b>${a}</b><span>${b}</span></button>`).join('')}</div>`}</section>`}
 const VIEW={today,classes,progress};
 let deep=false;
 const push=v=>{try{history[deep?'replaceState':'pushState']({v},'');deep=true}catch(e){}};
@@ -244,14 +247,15 @@ function answer(v){if(state!=='ask')return;const k=Q[i];let ok,said;if(k.t==='fr
  clearTimeout(timer);if(ok)timer=setTimeout(next,(k.t==='freq'?3200:k.t==='akkord'?4300:k.t==='ton'?3900:3100)+(isPad()&&k.t!=='freq'?900:0))}
 function compare(){const k=Q[i];if(k.t==='freq'){const f=k.said;to.X=vOf(f);eqLoop(k,f);setTimeout(()=>{if(state==='show'&&Q[i]===k){to.X=vOf(k.a);eqLoop(k)}},6200);return}fresh();notes(k,k.said);const my=tok;setTimeout(()=>{if(my===tok)notes(k)},isPad()?4000:2900)}
 function next(){clearTimeout(timer);if(state!=='show')return;i++;i<Q.length?ask():end()}
-function end(){state='end';stop();const n=res.filter(Boolean).length,good=n>7;done[klasse][area]=Math.max(n,done[klasse][area]||0);to.E=0;to.G=1;to.D=.85;to.F=1.5;pal(good?K[klasse].p:'silber');pulse();focus=null;save();
- const s=n===10?'All in colour.':area==='test'&&good?`You passed ${K[klasse].n}.`:'The grey ones come back tomorrow.';
+function end(){state='end';stop();const n=res.filter(Boolean).length,good=n>=PASS;done[klasse][area]=Math.max(n,done[klasse][area]||0);to.E=0;to.G=1;to.D=.85;to.F=1.5;pal(good?K[klasse].p:'silber');pulse();focus=null;save();
+ const s=area==='test'?good?`You passed ${K[klasse].n}.${klasse<4?` ${K[klasse+1].n} is open.`:''}`:klasse<4&&klasse===top_()?`Eight right open ${K[klasse+1].n}.`:'Eight right pass the exam.':n===10?'All in colour.':'The grey ones come back tomorrow.';
  $('#m').innerHTML=`<section class="end"><div class="mid"><p class="big">${words(n+' of 10')}</p><p class="soft">${s}</p><div class="row"><button class="pri" data-a="on">Next${ic('next')}</button><button class="sec" data-a="start">${ic('again')}Again</button></div></div><div class="strip">${Q.map((k,j)=>{const g=P[color(k)];return`<div class="${res[j]?'':'off'}" style="--i:${j};background:linear-gradient(transparent,${g[0]} 30%,${g[1]} 72%,${g[2]})">${name(k)}</div>`}).join('')}</div></section>`}
 const A={start,again:hear,cmp:compare,next,ans:b=>answer(b.v),view:b=>{if(b.v==='today')focus=null;if(b.v!==state)go(b.v)},
  area:b=>{area=b.v;focus=null;save();pulse();$('#hero').innerHTML=heroText();document.querySelectorAll('.panel [aria-pressed]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===area))},
- klasse:b=>{klasse=+b.v;area=nextArea(klasse);save();pulse();go('today')},
- on:()=>{if(area==='test'&&done[klasse].test>7&&klasse<4)klasse++;area=dueArea()||nextArea(klasse);save();go('today')},
- train:()=>{const w=weakest(),t=w.t==='abs'?'ton':w.t;area=t;if(t!=='freq'){const has=c=>[w.a,w.b??w.a].every(a=>K[c][t].some(x=>String(t==='ton'?x%12:x)===a));klasse=w.t==='abs'?4:[0,1,2,3,4].find(has)??home(t,w.a)}focus={t,a:w.a,b:w.b};start()},
+ klasse:b=>{const t=top_();if(+b.v>t){open(`${K[b.v].n} is locked`,`<p class="soft">${+b.v===t+1?'':`It opens after ${K[b.v-1].n}. `}Get eight of ten right in the ${K[t].n} exam to open ${K[t+1].n}.</p><button class="pri" data-a="exam">${ic('test')}Take the ${K[t].n} exam</button>`);return}klasse=+b.v;area=nextArea(klasse);save();pulse();go('today')},
+ exam:()=>{$('.sheet')?.remove();klasse=top_();area='test';focus=null;save();start()},
+ on:()=>{if(area==='test'&&done[klasse].test>=PASS&&klasse<4)klasse++;area=dueArea()||nextArea(klasse);save();go('today')},
+ train:()=>{const w=weakest(),t=w.t==='abs'?'ton':w.t;area=t;if(t!=='freq'){const has=c=>[w.a,w.b??w.a].every(a=>K[c][t].some(x=>String(t==='ton'?x%12:x)===a));klasse=w.t==='abs'?4:[0,1,2,3,4].find(c=>c<=top_()&&has(c))??home(t,w.a)}focus={t,a:w.a,b:w.b};start()},
  phones:()=>{saved.phones=true;save();ask()},
  // Sichern: am Handy über das Teilen-Menü, sonst als Download
  backup:async()=>{const d=new Date(),f=new File([dump()],`pitch-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`,{type:'application/json'});
@@ -263,11 +267,11 @@ const A={start,again:hear,cmp:compare,next,ans:b=>answer(b.v),view:b=>{if(b.v===
  restoreNow:()=>{try{localStorage.setItem(KEY,JSON.stringify({...backup_,intro:true}));location.reload()}catch(e){A.close()}},
  settings:()=>{push('settings');settings()},
  sound:async b=>{voice=b.v;save();document.querySelectorAll('.pick button').forEach(x=>x.setAttribute('aria-checked',x.dataset.v===voice));await audio().catch(()=>{});fresh();chord([57,60,64,69],0,2.2)},
- intro:b=>intro(+b.v),tour:()=>{$('.sheet')?.remove();try{history.replaceState({v:'today'},'')}catch(e){}deep=false;intro()},level:b=>{klasse=+b.v;area='akkord';save();today();start()},
+ intro:b=>intro(+b.v),tour:()=>{$('.sheet')?.remove();try{history.replaceState({v:'today'},'')}catch(e){}deep=false;intro()},level:b=>{klasse=0;area=+b.v?'test':'akkord';save();today();start()},
  demo:async b=>{await audio().catch(()=>{});fresh();notes({t:'akkord',a:b.v,r:57});pal(CH[b.v][1]);pulse();document.querySelectorAll('.intro .words button').forEach(x=>x.classList.toggle('heard',x.dataset.v===b.v))},
  install:async()=>{if(prompt_){prompt_.prompt();prompt_=null;return}const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent);sheet('Add to Home Screen',ios?['Open this page in Safari','Tap Share, the square with the arrow','Choose Add to Home Screen']:['Open your browser’s menu','Choose Install app or Add to Home Screen'])},
- close:()=>{stop();$('.sheet')?.remove();if(deep)history.back()},
- reset:b=>{const x=document.querySelector('[data-a=reset]');if(x.dataset.sure){for(const o of[stat,conf,rep])for(const t in o)o[t]={};for(const d in days)delete days[d];done.forEach((_,c)=>done[c]={});save();A.close()}else{x.dataset.sure=1;x.lastChild.textContent='Tap again to delete everything'}}};
+ close:()=>{stop();$('.sheet')?.remove();if(deep&&state!=='classes')history.back()},
+ reset:b=>{const x=document.querySelector('[data-a=reset]');if(x.dataset.sure){for(const o of[stat,conf,rep])for(const t in o)o[t]={};for(const d in days)delete days[d];done.forEach((_,c)=>done[c]={});klasse=0;area='akkord';save();A.close()}else{x.dataset.sure=1;x.lastChild.textContent='Tap again to delete everything'}}};
 let prompt_=null,backup_=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt_=e});
 const open=(h,body)=>{$('.sheet')?.remove();$('#app').insertAdjacentHTML('beforeend',`<div class="sheet" role="dialog" aria-modal="true" aria-label="${h}"><div><header><h2>${h}</h2><button class="ic" data-a="close" aria-label="Close">${ic('x')}</button></header>${body}</div></div>`);$('.sheet .ic').focus({preventScroll:true})};
 const sheet=(h,l)=>open(h,`<ol>${l.map(x=>`<li>${x}</li>`).join('')}</ol><button class="pri" data-a="close">Done</button>`);

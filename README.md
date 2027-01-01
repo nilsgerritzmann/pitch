@@ -1,6 +1,6 @@
 # Pitch
 
-Ear training for your phone: notes, intervals, chords and frequencies in five classes that get harder.
+Ear training for your phone: notes, intervals, chords and frequencies in five classes that get harder. Each class opens when you pass the exam of the one before.
 
 Open https://nilsgerritzmann.github.io/pitch/ and add it to your home screen. It works offline, is free and needs no account. Progress stays on the device.
 
