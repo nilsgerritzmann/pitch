@@ -97,11 +97,7 @@ function takt(k,lead=4){const b=60/k.bpm,my=tok,at=(t,f)=>setTimeout(()=>{if(my=
  for(const h of k.h){const t=lead*b+h*b/4;blip(t,420,190,.16,.75,'triangle');blip(t,1100,500,.03,.3,'square');at(t,flare)}return lead*b+k.h.at(-1)*b/4}
 function notes(k,a=k.a,slow){const z=isPad()?1.4:1;if(k.t==='folge')folge(k);if(k.t==='akkord'){const c=C[a].map(x=>k.r+x);if(slow||k.roll){c.forEach((m,i)=>tone(m,i*.26*z,isPad()?.3:1.5,.8));chord(c,(c.length*.26+.25)*z,3)}else chord(c,0,3.2)}
  if(k.t==='intervall'){const u=k.r+a*(k.dir||1);if(k.both&&!slow){tone(k.r,0,3,.85,-.15);tone(u,.008,3,.85,.15)}else{tone(k.r,0,.85*z,1.45);tone(u,.85*z+(isPad()?.1:0),2.6,1.5)}}
- if(k.t==='ton'){const b=base(k.key),n=b+a;if(!k.ref){tone(n,0,3,1.5);return}
-  if(!slow){chord([b-12,b,b+4,b+7],0,1.35,.5);tone(n,isPad()?2.3:1.75,2.8,1.5);return}
-  // Auflösung: über die Tonleiter zum nächsten Grundton
-  const o=Math.floor(a/12)*12,r=a-o,S=[0,2,4,5,7,9,11],way=r<=6?S.filter(x=>x<r).reverse():[...S.filter(x=>x>r),12],g=.36*z;
-  tone(n,0,way.length?g*1.7:3,1.5);way.forEach((x,i)=>tone(b+o+x,g*1.9+i*g,i===way.length-1?2.4:g*.9,i===way.length-1?1.5:1.1))}}
+ if(k.t==='ton')tone(base(k.key)+a,0,2.8,1.5)}
 const rms=b=>{let s=0,n=0;for(let c=0;c<b.numberOfChannels;c++)for(const v of b.getChannelData(c)){s+=v*v;n++}return Math.sqrt(s/n)},gainTo=(b,t)=>{const g=t/rms(b);for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++)d[i]*=g}return b};
 // Die Datei hat rund um die Schleife etwas Luft, deshalb ist jedes Stück der Länge N nahtlos
 const loops={};async function song(i){if(loops[i])return loops[i];const[n,N,bpm]=SONG[i],B=await sample(n),r=B.sampleRate,L=Math.round(N*r/44100),o=Math.round(.06*r),S=ac.createBuffer(2,L,r);for(let c=0;c<2;c++)S.copyToChannel(B.getChannelData(c).subarray(o,o+L),c);return loops[i]={b:gainTo(S,.075),bar:240/bpm}}
@@ -255,7 +251,9 @@ function make(t,c,s,last,must,j=0,focus){const k=K[c][t][s],q={t,c,s},fits=(x,a)
  if(t==='takt'){const l=RH[q.a];do q.h=pick(l);while(last?.h===q.h);q.bpm=k.bpm;q.tol=k.tol}
  return q}
 // Zehn Fragen eines Bereichs: Fälliges zuerst, jede zweite Frage
-function round(a,c,focus){const again=focus?[]:due(a).slice(0,5),L=[],s=focus?1:Math.min(1,step[c][a]);for(let j=0;j<10;j++){const d=j%2?null:again.shift();L.push(make(a,d?d.c:c,d?1:s,L.at(-1),d?.a,j,focus))}return L}
+function round(a,c,focus){const again=focus?[]:due(a).slice(0,5),L=[],s=focus?1:Math.min(1,step[c][a]);for(let j=0;j<10;j++){const d=j%2?null:again.shift();L.push(make(a,d?d.c:c,d?1:s,L.at(-1),d?.a,j,focus))}
+ // Notes: eine Tonart für je fünf Fragen, auch wenn Wiederholungen aus anderen Klassen dazwischenliegen
+ if(a==='ton'){const R=L.filter(q=>q.ref),free=R.some(q=>K[q.c].ton[q.s].keys);let key=0;R.forEach((q,j)=>{if(free&&!(j%5))key=pick(KEYS.filter(x=>!j||x!==key));q.key=key})}return L}
 // Daily mix: fällige Bereiche, dann der schwächste, dann was am längsten nicht dran war
 function mixAreas(){const n=a=>due(a).length,w=weakest(),L=AK.filter(n).sort((a,b)=>n(b)-n(a));if(w)L.push(areaOf(w.t));L.push(...[...AK].sort((a,b)=>(lastDay[a]??-1)-(lastDay[b]??-1)||step[klasse][a]-step[klasse][b]));return[...new Set(L)].slice(0,5)}
 // r: areas (Runden), c (Klasse), dazu mix, exam oder focus
@@ -273,13 +271,31 @@ function ask(){calmDown('ask');const k=Q[i];val=.5;taps=[];
  const q={akkord:k.a in{grund:1,um1:1,um2:1}?'Which position?':'Which chord?',ton:'Which note?',intervall:'Which interval?',freq:K[k.c].freq[k.s].cut?'Where does it change?':'Where is it louder?',folge:'What comes next?',takt:'Tap it back'}[k.t];let u='';
  if(k.o)u=sheetBox(k.o.map((x,j)=>`<button class="ans" data-a="${k.t==='folge'?'chord':'ans'}" data-v="${x}" style="--i:${j}">${name(k,x)}</button>`).join(''),'rows');
  if(k.t==='ton'){const two=k.pool.length>12,row=(from,to)=>{let x=0,R=[];for(let n=from;n<=to;n++){const p=(k.key+n)%12,w=W7.includes(p);R.push({n,w,l:w?x:x-.29,r:w?x+1:x+.29});if(w)x++}
-   const a=Math.min(...R.map(e=>e.l)),s=Math.max(...R.map(e=>e.r))-a,pc=v=>(v/s*100).toFixed(3)+'%';return`<div class="keys">${R.map(e=>{const v=two?e.n:e.n%12;return`<button class="${e.w?'wk':'bk'}" data-a="ans" data-v="${v}" ${k.pool.includes(v)?'':'disabled'} aria-label="${spell(k.key,e.n)}" style="left:calc(${pc(e.l-a)} + ${e.w?1.5:0}px);width:calc(${pc(e.r-e.l)} - ${e.w?3:0}px)"></button>`}).join('')}</div>`};
+   const a=Math.min(...R.map(e=>e.l)),s=Math.max(...R.map(e=>e.r))-a,pc=v=>(v/s*100).toFixed(3)+'%';return`<div class="keys">${R.map(e=>{const v=two?e.n:e.n%12;return`<button class="${e.w?'wk':'bk'}" data-a="ans" data-n="${e.n}" data-v="${v}" ${k.pool.includes(v)?'':'disabled'} aria-label="${spell(k.key,e.n)}" style="left:calc(${pc(e.l-a)} + ${e.w?1.5:0}px);width:calc(${pc(e.r-e.l)} - ${e.w?3:0}px)"></button>`}).join('')}</div>`};
   u=sheetBox(two?row(12,23)+row(0,11):row(0,12),'kb')}
  if(k.t==='freq')u=sheetBox(`<output id="fo" class="num">${ft(fOf(.5))}</output><p id="ab" class="msg" aria-hidden="true">Original</p>${slider('<input id="fr" type="range" min="0" max="1" step=".005" value=".5" aria-label="Frequency">')}<button class="vh" data-a="ans">Answer</button>`,'fq');
  if(k.t==='takt')u=sheetBox(`<button id="pad" class="pad" disabled><b>Listen</b><span class="dots" aria-hidden="true">${k.h.map(()=>'<i></i>').join('')}</span></button>`);
- $('#m').innerHTML=`<section class="ask">${top()}<div class="q"><h1 aria-label="${q}">${letters(q)}</h1>${k.t==='ton'&&k.ref&&k.key?`<p>${spell(k.key,0)} major</p>`:''}${k.t==='folge'?`<p class="slots">${slots(k)}</p>`:''}</div>${u}</section>`;
- timer=setTimeout(hear,i?350:500)}
-function hear(){const k=Q[i];if(state!=='ask'&&state!=='show')return;if(k.t==='freq'){eqLoop(k).catch(fail);return}fresh(k.t!=='takt');
+ $('#m').innerHTML=`<section class="ask">${top()}<div class="q"><h1 aria-label="${q}">${letters(q)}</h1>${k.t==='folge'?`<p class="slots">${slots(k)}</p>`:''}</div>${u}</section>`;
+
+ if(k.t==='ton'){$('.q').setAttribute('aria-live','polite');if(opens()){opening(k);return}asks(k)}
+ timer=setTimeout(hear,i?k.t==='ton'?120:350:500)}
+// Notes: Die Tonart erklingt einmal, dann kommen nur noch Töne. Neu vorgestellt wird sie, wenn sie wechselt oder etwas anderes dazwischen war.
+const opens=()=>{const k=Q[i];let p=i-1;if(k.t!=='ton'||!k.ref)return false;while(Q[p]?.t==='ton'&&!Q[p].ref&&Q[p].n===k.n)p--;const q=Q[p];return!(q?.t==='ton'&&q.ref&&q.n===k.n&&q.key===k.key)};
+const after=(ms,f)=>{const my=tok;setTimeout(()=>{if(my===tok)f()},ms)},major=k=>spell(k.key,0)+' major';
+const key=n=>document.querySelector(`.keys [data-n="${n}"]`),light=a=>{document.querySelectorAll('.keys .on').forEach(x=>x.classList.remove('on'));for(const n of[].concat(a))(key(n)||key(n-12))?.classList.add('on')};
+const head=(h,p='')=>{$('.q').innerHTML=`<h1 aria-label="${h}">${letters(h)}</h1>${p}`},asks=k=>head('Which note?',k.ref?`<button class="keyb" data-a="key" aria-label="Hear ${major(k)} again">${ic('vol')}${major(k)}</button>`:'');
+async function opening(k){k.phase=1;$('.ask').classList.add('open');head(major(k),'<p>This is home</p>');$('.ask').insertAdjacentHTML('beforeend','<button class="go skip" data-a="skip" aria-label="Skip to the first note"></button>');
+ try{await audio()}catch(e){fail();return}if(state!=='ask'||Q[i]!==k||!k.phase)return;fresh();const b=base(k.key),d=isPad()?.9:.62;
+ [[0,4,7],[0,5,9],[-1,2,7],[0,4,7]].forEach((c,j)=>{const l=j===3?1.5:d*.97;tone(b-12+[0,5,-5,0][j],j*d,l,.75);chord(c.map(x=>b+x),j*d,l,.55);after(60+j*d*1e3,()=>light(c.map(x=>(x+12)%12)))});timer=setTimeout(question,3*d*1e3+1350)}
+function question(){const k=Q[i];if(state!=='ask'||!k.phase)return;k.phase=0;stop();light([]);$('.skip')?.remove();$('.ask').classList.remove('open');asks(k);hear()}
+// Auflösung auf der Klaviatur: der Ton geht Schritt für Schritt zum Grundton, die Tasten leuchten mit. Gibt die Dauer zurück.
+function resolve(k,ok,said){const a=k.a,b=base(k.key),o=Math.floor(a/12)*12,m=a-o,S=[0,2,4,5,7,9,11],way=!k.ref?[]:(m<=6?S.filter(x=>x<m).reverse():[...S.filter(x=>x>m),12]).map(x=>x+o),g=(ok?.27:.36)*(isPad()?1.4:1),t0=ok?.05:.25;
+ $('.ask').classList.add('done',ok?'right':'wrong');$('.top').outerHTML=top(!ok);if(ok)$('.ask .glass').insertAdjacentHTML('beforeend',RUN);
+ head(spell(k.key,a),`<p>${ok?'Right.'+(k.ref?` ${m?DEG[m]:'The root'} of ${major(k)}`:''):`Not quite. You said ${said}`}</p>${ok?'':'<p><span class="shy">Tap to continue</span></p>'}`);
+ $('.ask').insertAdjacentHTML('beforeend','<button class="go" data-a="next" aria-label="Continue"></button>');if(!ok)key(k.said)?.classList.add('no');light(a);fresh();
+ tone(b+a,t0,way.length?g*1.6:1.2,1.4);way.forEach((x,j)=>{const t=t0+g*1.7+j*g,end=j===way.length-1;tone(b+x,t,end?1.5:g*.95,end?1.4:1.05);after((t+.06)*1e3,()=>light(x))});
+ $('.go').focus({preventScroll:true});shown=performance.now();return(way.length?t0+g*1.7+(way.length-1)*g+.75:1.3)*1e3}
+function hear(){const k=Q[i];if(state!=='ask'&&state!=='show'||k.phase)return;if(k.t==='freq'){eqLoop(k).catch(fail);return}fresh(k.t!=='takt');
  if(k.t!=='takt'){notes(k);return}
  if(state==='show'){takt(k,0);return}
  // erst zuhören, dann tippen
@@ -294,12 +310,13 @@ function match(taps,h,s){const sub=(n,from=0)=>n?upTo(h.length).slice(from,h.len
  return h.map((_,j)=>{const n=best.g.indexOf(j);return n<0?null:best.e[n]})}
 function judge(k){const e=match(taps,k.h,15/k.bpm),bad=e.map((x,j)=>[x,k.h[j]]).filter(([x])=>x==null||Math.abs(x)>k.tol),n=k.h.length-bad.length,ok=bad.length<=(k.h.length>4?1:0);let t='All on time';
  if(bad.length){const[x,h]=bad[0],w=Math.floor(h/4+.001)+1+(h%4===2?' and':'');t=x==null?'You missed one':`${Math.abs(x)<k.tol*1.8?'A little ':''}${x>0?'late':'early'} ${h%2?'after':'on'} ${w}`}return{ok,n,t:t[0].toUpperCase()+t.slice(1),e}}
-function answer(v){if(state!=='ask')return;const k=Q[i];let ok,said=null,big,sub='';clearTimeout(wait);
+function answer(v){if(state!=='ask'||Q[i].phase)return;const k=Q[i];let ok,said=null,big,sub='';clearTimeout(wait);
  if(k.t==='freq'){const f=fOf(val);ok=Math.abs(Math.log2(f/k.a))<=k.tol;said=ft(f);k.said=f}
  else if(k.t==='folge'){const j=k.seq.findIndex((g,n)=>g!==k.ans[n]);ok=j<0;said=k.ans.map(g=>cname(k,g)).join(', ');if(!ok){k.a=k.seq[j];k.said=k.ans[j]}big=k.seq.map(g=>`<span>${cname(k,g)}</span>`).join(' ');sub=`In ${spell(k.key,0)} ${k.min?'minor':'major'}`}
  else if(k.t==='takt'){k.r=judge(k);ok=k.r.ok;k.said=k.a}
- else{k.said=isNaN(v)?v:+v;ok=String(k.a)===String(v);said=name(k,k.said);big=name(k);sub=k.t==='akkord'?parts(k):k.t==='ton'?(k.ref?`In ${spell(k.key,0)} major`:''):`${rootName(k.r)} to ${k.dir<0?below(k.r,k.a):above(k.r,k.a)}`}
+ else{k.said=isNaN(v)?v:+v;ok=String(k.a)===String(v);said=name(k,k.said);big=name(k);sub=k.t==='akkord'?parts(k):k.t==='ton'?'':`${rootName(k.r)} to ${k.dir<0?below(k.r,k.a):above(k.r,k.a)}`}
  state='show';res.push(ok);learn(k,ok);clearTimeout(timer);
+ if(k.t==='ton'){if(ok){to.B=1.3;pulse()}else{pal('grau');to.B=.6}const ms=resolve(k,ok,said);if(ok)timer=setTimeout(next,ms);return}
  if(ok){to.B=1.3;pulse();if(k.t==='folge'||k.t==='takt')stop()}else{pal('grau');to.B=.6;if(k.t!=='freq'){fresh(k.t!=='takt');k.t==='takt'?takt(k,0):notes(k,k.a,true)}}
  const len=Math.max(...name(k).split(' ').map(x=>x.length)),foot=`${ok?RUN:'<p class="foot"><span class="shy">Tap to continue</span></p>'}`;let h;
  if(k.t==='freq')h=`<p class="num bl">${ft(k.a)}</p><p class="msg">${ok?'Close enough. ':'Not quite. '}You said ${said}</p>${slider(`<i class="mk" style="--v:${val}"></i>`)}${ok?RUN:''}`;
@@ -311,7 +328,8 @@ function answer(v){if(state!=='ask')return;const k=Q[i];let ok,said=null,big,sub
 let shown=0;
 const below=(r,n)=>{const l=(LT.indexOf(rootName(r)[0])-ST[n]+14)%7,p=((r-n)%12+12)%12,d=((p-W7[l])%12+18)%12-6;return Math.abs(d)>1?NN[p]:LT[l]+(d>0?'♯':d<0?'♭':'')};
 function compare(){const k=Q[i];if(k.t==='freq'){const mk=v=>$('.ask .sl')?.style.setProperty('--v',v);mk(vOf(k.said));eqLoop(k,k.said);wait=setTimeout(()=>{if(state==='show'&&Q[i]===k){mk(vOf(k.a));eqLoop(k)}},6200);return}
- fresh();if(k.t==='folge'){folge(k,k.ans);folge(k,k.seq,k.seq.length*beatOf()+1);return}notes({...k,roll:0},k.said);const my=tok;setTimeout(()=>{if(my===tok)notes({...k,roll:0})},isPad()?4000:2900)}
+ fresh();if(k.t==='ton'){const b=base(k.key);light(k.said);tone(b+k.said,0,1.1,1.4);tone(b+k.a,1.4,2,1.4);after(1460,()=>light(k.a));return}
+ if(k.t==='folge'){folge(k,k.ans);folge(k,k.seq,k.seq.length*beatOf()+1);return}notes({...k,roll:0},k.said);const my=tok;setTimeout(()=>{if(my===tok)notes({...k,roll:0})},isPad()?4000:2900)}
 function next(){clearTimeout(timer);clearTimeout(wait);if(state!=='show')return;const k=Q[i];i++;if(!run.exam&&(!Q[i]||Q[i].n!==k.n))closeRound(k.n);i<Q.length?ask():end()}
 // Runde zu Ende: ab 8 von 10 ist der Schritt geschafft
 function closeRound(n){const a=run.areas[n],r=res.filter((_,j)=>Q[j].n===n&&_).length;lastDay[a]=day();if(r>=PASS&&!run.focus&&step[run.c][a]<2)step[run.c][a]++;if(run.mix)mix[2].push(r);(run.out??=[]).push([a,r,10]);save()}
@@ -323,7 +341,7 @@ function end(){calmDown('end');to.B=.7;$('#nav').hidden=true;pulse();const ok=re
  $('#m').innerHTML=`<section class="end"><div><h1 aria-label="${n} of ${of}"><span aria-hidden="true" class="cu" style="--n:${n}"></span><span aria-hidden="true"> of ${of}</span></h1><p><span class="shy">${s}</span></p></div><div><div class="bars">${L.map(([a,r,m],j)=>`<div><span>${ic(a)}${AREA[a]}<b>${r}</b></span>${bar(r/m*100,j)}</div>`).join('')}</div><div class="foots">${run.mix?'':`<button class="sec wide" data-a="redo">${ic('again')}Again</button>`}${next_||`<button class="pri wide" data-a="home">Done${ic('check')}</button>`}</div>${next_?'<button class="lnk mid" data-a="home">Later</button>':''}</div></section>`}
 function passedView(c){to.B=1;$('#m').innerHTML=`<section class="won"><i class="node ok" aria-hidden="true">${upTo(10).map(j=>`<i class="sk" style="--r:${j*36}deg"></i>`).join('')}${ic('check')}</i><div><h1 aria-label="${K[c].n} passed">${letters(K[c].n+' passed')}</h1><p>${c<4?K[c+1].n+' is open':'You finished all five classes'}</p><button class="pri" data-a="view" data-v="classes">Continue${ic('next')}</button></div></section>`}
 const single=(a,c)=>start({areas:[a],c});
-const A={start:()=>area==='mix'?start({mix:1,c:klasse}):single(area,klasse),step:()=>{area=nextArea(klasse);single(area,klasse)},redo:()=>start({areas:run.areas,c:run.c,exam:run.exam,focus:run.focus}),again:hear,cmp:compare,next:()=>{if(performance.now()-shown>300)next()},ans:b=>answer(b.v),
+const A={start:()=>area==='mix'?start({mix:1,c:klasse}):single(area,klasse),step:()=>{area=nextArea(klasse);single(area,klasse)},redo:()=>start({areas:run.areas,c:run.c,exam:run.exam,focus:run.focus}),again:hear,skip:()=>{clearTimeout(timer);question()},key:()=>{const k=Q[i],b=base(k.key);if(state!=='ask')return;fresh();chord([b-12,b,b+4,b+7],0,1.3,.5);tone(b+k.a,isPad()?2:1.5,2.8,1.5)},cmp:compare,next:()=>{if(performance.now()-shown>300)next()},ans:b=>answer(b.v),
  chord:b=>{const k=Q[i];if(state!=='ask'||k.ans.length>=k.seq.length)return;k.ans.push(b.v);$('.slots').innerHTML=slots(k);if(k.ans.length===k.seq.length)timer=setTimeout(answer,220)},
  home:()=>{area=startArea();save();go('today')},view:b=>{if(b.v!==state)go(b.v)},
  area:b=>{area=b.v;save();const h=$('#ttl');h.setAttribute('aria-label',title());h.innerHTML=letters(title());document.querySelectorAll('.list [aria-pressed]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===area));glide()},
