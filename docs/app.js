@@ -8,9 +8,9 @@ const K=[
  {n:'Listen',p:'daemmer',l:'Big differences, plenty of help.',ton:[0,4,7],intervall:[4,5,7,12],akkord:['dur','moll'],freq:{db:13,tol:1},
   d:{ton:'A C major chord to settle in, then C, E or G.',intervall:'Third, fourth, fifth and octave.',akkord:'Tell major from minor.',freq:'Find a strong boost, roughly.'}},
  {n:'Place',p:'ozean',l:'More notes, smaller steps.',ton:[0,2,4,5,7,9,11],intervall:[1,2,3,4],akkord:['dur','moll','sus'],freq:{db:11,tol:.5},
-  d:{ton:'All the white keys.',intervall:'Seconds and thirds, minor and major.',akkord:'Major, minor and sus4.',freq:'Find the boost to within an octave.'}},
+  d:{ton:'The seven notes of the scale, in changing keys.',intervall:'Seconds and thirds, minor and major.',akkord:'Major, minor and sus4.',freq:'Find the boost to within an octave.'}},
  {n:'Distinguish',p:'wald',l:'Similar sounds, side by side.',ton:[...Array(12).keys()],intervall:[3,4,8,9],akkord:['dur','moll','verm','ueber'],freq:{db:10,tol:.25},
-  d:{ton:'All twelve notes, black keys included.',intervall:'Thirds and sixths.',akkord:'Diminished and augmented join in.',freq:'To within half an octave.'}},
+  d:{ton:'All twelve notes, in any key.',intervall:'Thirds and sixths.',akkord:'Diminished and augmented join in.',freq:'To within half an octave.'}},
  {n:'Refine',p:'duene',l:'Two octaves, seventh chords, subtle changes.',ton:[...Array(24).keys()],intervall:[1,2,3,4,5,6,7,8,9,10,11,12],akkord:['maj7','dom7','moll7','halb'],freq:{db:8,tol:.25,cut:1},
   d:{ton:'Twelve notes across two octaves.',intervall:'Every interval, up and down.',akkord:'Four kinds of seventh chord.',freq:'A gentle boost or a cut.'}},
  {n:'Master',p:'glut',l:'No reference, just your ear.',ton:[...Array(12).keys()],intervall:[1,2,3,4,5,6,7,8,9,10,11,12],akkord:['grund','um1','um2'],freq:{db:6,tol:1/6},
@@ -92,7 +92,11 @@ const chord=(a,t,l,v=.72,roll=.011)=>a.forEach((m,i)=>tone(m,t+i*roll,l-i*roll,v
 const C={dur:[0,4,7,12],moll:[0,3,7,12],sus:[0,5,7,12],verm:[0,3,6,12],ueber:[0,4,8,12],maj7:[0,4,7,11],dom7:[0,4,7,10],moll7:[0,3,7,10],halb:[0,3,6,10],grund:[0,4,7],um1:[4,7,12],um2:[7,12,16]};
 function notes(k,a=k.a,slow){const z=isPad()?1.4:1;if(k.t==='akkord'){const c=C[a].map(x=>k.r+x);if(slow){c.forEach((m,i)=>tone(m,i*.26*z,isPad()?.3:1.5,.8));chord(c,(c.length*.26+.25)*z,3)}else chord(c,0,3.2)}
  if(k.t==='intervall'){const u=k.r+a*(k.dir||1);if(k.both&&!slow){tone(k.r,0,3,.85,-.15);tone(u,.008,3,.85,.15)}else{tone(k.r,0,.85*z,1.45);tone(u,.85*z+(isPad()?.1:0),2.6,1.5)}}
- if(k.t==='ton'){if(k.ref&&!slow){chord([48,60,64,67],0,1.35,.5);tone(60+a,isPad()?2.3:1.75,2.8,1.5)}else tone(60+a,0,3,1.5)}}
+ if(k.t==='ton'){const b=base(k.key),n=b+a;if(!k.ref){tone(n,0,3,1.5);return}
+  if(!slow){chord([b-12,b,b+4,b+7],0,1.35,.5);tone(n,isPad()?2.3:1.75,2.8,1.5);return}
+  // Auflösung: über die Tonleiter zum nächsten Grundton
+  const o=Math.floor(a/12)*12,r=a-o,S=[0,2,4,5,7,9,11],way=r<=6?S.filter(x=>x<r).reverse():[...S.filter(x=>x>r),12],g=.36*z;
+  tone(n,0,way.length?g*1.7:3,1.5);way.forEach((x,i)=>tone(b+o+x,g*1.9+i*g,i===way.length-1?2.4:g*.9,i===way.length-1?1.5:1.1))}}
 const rms=b=>{let s=0,n=0;for(let c=0;c<b.numberOfChannels;c++)for(const v of b.getChannelData(c)){s+=v*v;n++}return Math.sqrt(s/n)},gainTo=(b,t)=>{const g=t/rms(b);for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++)d[i]*=g}return b};
 // Die Datei hat rund um die Schleife etwas Luft, deshalb ist jedes Stück der Länge N nahtlos
 const loops={};async function song(i){if(loops[i])return loops[i];const[n,N,bpm]=SONG[i],B=await sample(n),r=B.sampleRate,L=Math.round(N*r/44100),o=Math.round(.06*r),S=ac.createBuffer(2,L,r);for(let c=0;c<2;c++)S.copyToChannel(B.getChannelData(c).subarray(o,o+L),c);return loops[i]={b:gainTo(S,.075),bar:240/bpm}}
@@ -103,21 +107,43 @@ async function eqLoop(k,f=k.a){fresh(false);const my=tok,out=bus;const{b:A,bar}=
 const mark=on=>document.querySelectorAll('.ab b').forEach((b,i)=>b.classList.toggle('on',i===on));
 // ---------- Runde ----------
 const NN=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'],NP=['daemmer','glut','duene','wald','ozean'];
+// Tonart: key ist der Grundton (0 = C), a der Abstand dazu. Nur Klasse 1 und Klasse 5 bleiben auf C.
+const FLAT=['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'],KEYS=[0,1,2,3,4,5,7,8,9,10,11];
+const spell=(key,a)=>([1,3,5,8,10].includes(key)?FLAT:NN)[(key+a)%12],base=key=>60+(key>6?key-12:key);
+const DEG=['Root','Flat second','Second','Flat third','Third','Fourth','Sharp fourth','Fifth','Flat sixth','Sixth','Flat seventh','Seventh'],DS=['1','♭2','2','♭3','3','4','♯4','5','♭6','6','♭7','7'];
 const IV={1:'Minor second',2:'Major second',3:'Minor third',4:'Major third',5:'Fourth',6:'Tritone',7:'Fifth',8:'Minor sixth',9:'Major sixth',10:'Minor seventh',11:'Major seventh',12:'Octave'};
 // Name, Farbe, Erklärung
 const CH={dur:['Major','duene','Bright, because the third is major.','Maj'],moll:['Minor','ozean','Dark, because the third is minor.','Min'],sus:['Sus4','wald','Floating: a fourth replaces the third.','Sus'],verm:['Diminished','daemmer','Tight and tense, two minor thirds.','Dim'],ueber:['Augmented','glut','Wide and open, two major thirds.','Aug'],maj7:['Maj7','duene','Soft, with a major seventh.','Maj7'],dom7:['Dominant 7','glut','Wants to resolve: major with a minor seventh.','7'],moll7:['Minor 7','ozean','Calm: minor with a minor seventh.','m7'],halb:['Half-diminished','daemmer','Dark and restless.','ø'],grund:['Root position','duene','The root is at the bottom.','Root'],um1:['1st inversion','wald','The third is at the bottom.','1st'],um2:['2nd inversion','ozean','The fifth is at the bottom.','2nd']};
 const LO=100,HI=10000,fOf=v=>LO*(HI/LO)**v,vOf=f=>Math.log(f/LO)/Math.log(HI/LO),ft=f=>f>=1000?(Math.round(f/100)/10)+' kHz':Math.round(f/10)*10+' Hz';
 const FQ=[200,400,800,1600,3200,6400];
-// Lernstand, nur auf diesem Gerät
-const KEY='pitch.v1',saved=(()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return{}}})();
-const done=[0,1,2,3,4].map(c=>({...saved.done?.[c]})),stat={ton:{},intervall:{},akkord:{},freq:{}};for(const t in stat)Object.assign(stat[t],saved.stat?.[t]);
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({v:1,klasse,area,done,stat,sound:voice,intro:true}))}catch(e){}};
-let voice=SOUNDS[saved.sound]?saved.sound:'piano',klasse=K[saved.klasse]?saved.klasse:0,area=AREA[saved.area]?saved.area:'akkord',focus=null,Q=[],i=0,res=[],val=.5,timer,state='today';
+// ---------- Lernstand, nur auf diesem Gerät ----------
+// done: beste Runde je Lektion · stat: [richtig, gesamt] je Klang · conf: was statt dessen gehört wurde · rep: Wiederholung [Tag, Stufe] · days: [richtig, gesamt] je Tag
+const KEY='pitch.v1',TYPES={ton:[...Array(12).keys()].map(String),abs:[...Array(12).keys()].map(String),intervall:Object.keys(IV),akkord:Object.keys(CH),freq:FQ.map(String)};
+const int=x=>Number.isInteger(x)&&x>=0&&x<1e7,pair=x=>Array.isArray(x)&&int(x[0])&&int(x[1])&&x[0]<=x[1]&&x[1]>0?[x[0],x[1]]:null;
+// Nur Bekanntes übernehmen, auch aus einer fremden Sicherungsdatei
+function clean(r){r=r&&typeof r==='object'?r:{};const o={v:1,intro:!!r.intro,phones:!!r.phones,klasse:K[r.klasse]?+r.klasse:0,area:Object.hasOwn(AREA,r.area)?r.area:'akkord',sound:Object.hasOwn(SOUNDS,r.sound)?r.sound:'piano',done:[],stat:{},conf:{},rep:{},days:{}};
+ for(let c=0;c<5;c++){o.done[c]={};for(const a in AREA){const n=r.done?.[c]?.[a];if(int(n)&&n<=10)o.done[c][a]=n}}
+ for(const t in TYPES){o.stat[t]={};o.conf[t]={};o.rep[t]={};for(const a of TYPES[t]){const s=pair(r.stat?.[t]?.[a]),q=r.rep?.[t]?.[a];if(s)o.stat[t][a]=s;if(Array.isArray(q)&&int(q[0])&&int(q[1])&&q[1]<5)o.rep[t][a]=[q[0],q[1]];for(const b of TYPES[t]){const n=r.conf?.[t]?.[a]?.[b];if(int(n)&&n&&a!==b)(o.conf[t][a]??={})[b]=n}}}
+ for(const d in r.days||{}){const x=pair(r.days[d]);if(/^\d{5}$/.test(d)&&x)o.days[d]=x}return o}
+const saved=clean((()=>{try{return JSON.parse(localStorage.getItem(KEY))}catch(e){}})()),{done,stat,conf,rep,days}=saved;
+const dump=()=>JSON.stringify({v:1,klasse,area,done,stat,conf,rep,days,sound:voice,phones:saved.phones,intro:true}),save=()=>{try{localStorage.setItem(KEY,dump())}catch(e){}};
+const day=()=>Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5),STEP=[1,3,7,14,30];
+const typ=k=>k.t==='ton'&&!k.ref?'abs':k.t,near=f=>FQ.reduce((a,b)=>Math.abs(Math.log2(b/f))<Math.abs(Math.log2(a/f))?b:a),item=(k,a)=>String(k.t==='freq'?near(a):k.t==='ton'?a%12:a);
+function learn(k,ok){const t=typ(k),a=item(k,k.a),D=day(),s=stat[t][a]??=[0,0],d=days[D]??=[0,0];s[1]++;d[1]++;
+ if(ok){s[0]++;d[0]++;const r=rep[t][a];if(r&&r[0]<=D){if(r[1]>=4)delete rep[t][a];else rep[t][a]=[D+STEP[r[1]+1],r[1]+1]}}
+ else{rep[t][a]=[D+1,0];const b=item(k,k.said);if(a!==b){const c=conf[t][a]??={};c[b]=(c[b]||0)+1}}save()}
+// Was heute dran ist, mit der Klasse, in der es vorkommt
+const home=(t,a)=>{const has=c=>t==='freq'||(K[c][t]||[]).some(x=>String(t==='ton'?x%12:x)===a);return t==='abs'?4:has(klasse)&&!(t==='ton'&&klasse===4)?klasse:[0,1,2,3,4].find(has)};
+const due=area=>Object.keys(rep).filter(t=>t===area||t==='abs'&&area==='ton').flatMap(t=>Object.entries(rep[t]).filter(([,r])=>r[0]<=day()).sort((x,y)=>x[1][0]-y[1][0]).map(([a])=>({a:t==='akkord'?a:+a,c:home(t,a)})));
+const dueArea=()=>['ton','intervall','akkord','freq'].map(a=>[a,due(a).length]).filter(x=>x[1]).sort((x,y)=>y[1]-x[1])[0]?.[0];
+let voice=saved.sound,klasse=saved.klasse,area=saved.area,focus=null,Q=[],i=0,res=[],val=.5,timer,state='today';
 const words=(t,o=0)=>t.split(' ').map((w,j)=>`<span class="w" style="--i:${j+o}">${w}</span>`).join(' ');
-const name=k=>k.t==='akkord'?CH[k.a][0]:k.t==='ton'?NN[k.a%12]:k.t==='intervall'?(k.short&&k.a<5?'Third':IV[k.a]):ft(k.a);
+const name=k=>k.t==='akkord'?CH[k.a][0]:k.t==='ton'?spell(k.key,k.a):k.t==='intervall'?(k.short&&k.a<5?'Third':IV[k.a]):ft(k.a);
 const color=k=>k.t==='akkord'?CH[k.a][1]:k.t==='ton'?NP[k.a%5]:k.t==='intervall'?NP[(k.a+2)%5]:(k.a<500?'glut':k.a<2500?'duene':'daemmer');
 // Icons: Lucide (ISC-Lizenz, lucide.dev)
-const IC={gear:'<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>',
+const IC={backup:'<path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',
+ restore:'<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
+ gear:'<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>',
  warm:'<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9"/>',
  air:'<path d="M12.8 19.6A2 2 0 1 0 14 16H2"/><path d="M17.5 8a2.5 2.5 0 1 1 2 4H2"/><path d="M9.8 4.4A2 2 0 1 1 11 8H2"/>',
  glass:'<path d="M10.5 3 8 9l4 13 4-13-2.5-6"/><path d="M17 3a2 2 0 0 1 1.6.8l3 4a2 2 0 0 1 .013 2.382l-7.99 10.986a2 2 0 0 1-3.247 0l-7.99-10.986A2 2 0 0 1 2.4 7.8l2.998-3.997A2 2 0 0 1 7 3z"/><path d="M2 9h20"/>',
@@ -146,20 +172,30 @@ const IC={gear:'<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.
 const ic=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
 const nextArea=c=>Object.keys(AREA).find(a=>done[c][a]==null)||'test';
 const calmDown=v=>{state=v;stop();clearTimeout(timer);to.E=0;to.F=1.5;to.G=1;to.D=0;to.H=v==='classes'?0:1;const n=$('#nav');n.hidden=v==='ask';n.querySelectorAll('button').forEach(b=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'))};
-const desc=()=>area==='test'?'Ten questions from all four areas. Get eight right to pass the class.':K[klasse].d[area];
+const desc=()=>area==='test'?'Ten questions from all four areas. Get eight right to pass the class.':K[klasse].d[area]+(due(area).length?` ${due(area).length>1?due(area).length+' sounds':'One sound'} you missed earlier ${due(area).length>1?'come':'comes'} first.`:'');
 const heroText=()=>`<h1>${words(AREA[area])}</h1><p class="soft">${desc()}</p><button class="pri" data-a="start">${ic('play')}Start</button>`;
 function today(){calmDown('today');pal(K[klasse].p);
- $('#m').innerHTML=`<button class="ic gear" data-a="settings" aria-label="Settings">${ic('gear')}</button><section class="home"><div id="hero">${heroText()}</div><div class="panel"><button data-a="view" data-v="classes">Class ${klasse+1}, ${K[klasse].n}</button><div>${Object.keys(AREA).map(a=>{const n=done[klasse][a];return`<button data-a="area" data-v="${a}" aria-pressed="${a===area}"><em style="${n==null?'':`color:${P[K[klasse].p][1]}`}">${ic(a)}</em>${AREA[a]}<span>${n==null?'':n+' of 10'}</span></button>`}).join('')}</div></div></section>`}
+ $('#m').innerHTML=`<button class="ic gear" data-a="settings" aria-label="Settings">${ic('gear')}</button><section class="home"><div id="hero">${heroText()}</div><div class="panel"><button data-a="view" data-v="classes">Class ${klasse+1}, ${K[klasse].n}</button><div>${Object.keys(AREA).map(a=>{const n=done[klasse][a];return`<button data-a="area" data-v="${a}" aria-pressed="${a===area}"><em style="${n==null?'':`color:${P[K[klasse].p][1]}`}">${ic(a)}</em>${AREA[a]}<span>${due(a).length?due(a).length+' to repeat':n==null?'':n+' of 10'}</span></button>`}).join('')}</div></div></section>`}
 function classes(){calmDown('classes');pal(K[klasse].p);
  $('#m').innerHTML=`<section class="cls">${K.map((k,j)=>{const n=Object.keys(done[j]).length,[a,b,c]=P[k.p];return`<button data-a="klasse" data-v="${j}" class="${j===klasse?'on':''}" style="--a:${a};--b:${b};--c:${c}">${ic('c'+j)}<b>${k.n}</b><span class="lang">${k.l}</span><span class="st">${n===5?'Passed':n?n+' of 5 lessons done':'Class '+(j+1)}</span></button>`}).join('')}</section>`}
-const rate=x=>Math.round(x[0]/x[1]*100),lab=(t,a)=>t==='freq'?ft(+a):t==='akkord'?CH[a][0]:t==='ton'?NN[a]:IV[a].replace('Minor ','m').replace('Major ','M').replace('second','2').replace('third','3').replace('sixth','6').replace('seventh','7').replace('Fourth','P4').replace('Tritone','TT').replace('Fifth','P5').replace('Octave','P8');
-function weakest(){let w;for(const t in stat)for(const a in stat[t]){const x=stat[t][a];if(x[1]>=4&&rate(x)<85&&(!w||rate(x)<rate(w.x)))w={t,a,x}}return w}
+const rate=x=>Math.round(x[0]/x[1]*100),lab=(t,a)=>t==='freq'?ft(+a):t==='akkord'?CH[a][0]:t==='ton'?DS[a]:t==='abs'?NN[a]:IV[a].replace('Minor ','m').replace('Major ','M').replace('second','2').replace('third','3').replace('sixth','6').replace('seventh','7').replace('Fourth','P4').replace('Tritone','TT').replace('Fifth','P5').replace('Octave','P8');
+const say=(t,a)=>t==='freq'?ft(+a):t==='akkord'?CH[a][0]:t==='ton'?DEG[a]:t==='abs'?NN[a]:IV[a];
+function weakest(){let w;for(const t in stat)for(const a in stat[t]){const x=stat[t][a];if(x[1]>=4&&rate(x)<85&&(!w||rate(x)<rate(w.x)))w={t,a,x}}
+ if(w){const m=Object.entries(conf[w.t][w.a]||{}).sort((x,y)=>y[1]-x[1])[0];if(m&&m[1]>1){w.b=m[0];w.n=m[1]}}return w}
+// Kurve über Wochen (Montag bis Sonntag) und Übungstage dieser Woche
+function weeks(){const wk=d=>Math.floor((d+3)/7),D=day(),now_=wk(D),W={};for(const d in days){const x=W[wk(+d)]??=[0,0];x[0]+=days[d][0];x[1]+=days[d][1]}
+ const list=Object.keys(W).map(Number).filter(w=>w>now_-12&&w<=now_).sort((a,b)=>a-b);if(!list.length)return'';
+ const mon=now_*7-3,ds=['M','T','W','T','F','S','S'].map((l,n)=>`<i class="${days[mon+n]?'on':''} ${mon+n===D?'now':''}">${l}</i>`).join(''),nd=[0,1,2,3,4,5,6].filter(n=>days[mon+n]).length;
+ let c='<p class="soft">Your curve starts with your second week.</p>';
+ if(list.length>1){const a=list[0],X=w=>14+(w-a)/(now_-a)*292,lo=Math.max(0,Math.min(...list.map(w=>rate(W[w])))-12),Y=w=>108-(rate(W[w])-lo)/(100-lo)*78,pt=list.map(w=>[X(w),Y(w)]),path=pt.map(([x,y],n)=>{if(!n)return`M${x} ${y}`;const[u,v]=pt[n-1],m=(u+x)/2;return`C${m} ${v} ${m} ${y} ${x} ${y}`}).join(''),f=list[0],l=list.at(-1),[g,h,k]=P[K[klasse].p];
+  c=`<svg class="curve" viewBox="0 0 320 136" role="img" aria-label="Right answers: ${rate(W[f])} percent in the first week, ${rate(W[l])} percent in the latest"><defs><linearGradient id="cg"><stop stop-color="${g}"/><stop offset=".6" stop-color="${h}"/><stop offset="1" stop-color="${k}"/></linearGradient><filter id="cb" x="-10%" y="-60%" width="120%" height="220%"><feGaussianBlur stdDeviation="7"/></filter></defs><path d="${path}" stroke="${h}" stroke-width="9" opacity=".65" filter="url(#cb)"/><path d="${path}" stroke="url(#cg)" stroke-width="3.5"/>${pt.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3.5"/>`).join('')}<text x="8" y="${Y(f)-13}">${rate(W[f])} %</text><text x="312" y="${Y(l)-13}" text-anchor="end">${rate(W[l])} %</text><text class="dim" x="8" y="132">${now_-a===1?'Last week':now_-a+' weeks ago'}</text><text class="dim" x="312" y="132" text-anchor="end">This week</text></svg><p class="cred">Share of right answers. A harder class pulls it down at first.</p>`}
+ return`<section><h2>${ic('progress')}Over time</h2>${c}<div class="days" role="img" aria-label="${nd} practice days this week">${ds}</div><p class="soft">${nd===1?'1 day':nd+' days'} practised this week</p></section>`}
 const canInstall=()=>window.top===window&&!matchMedia('(display-mode: standalone)').matches&&!navigator.standalone;
 function progress(){calmDown('progress');to.D=.9;pal(K[klasse].p);const w=weakest(),all=Object.values(stat).flatMap(o=>Object.values(o)),n=all.reduce((s,x)=>s+x[1],0),ok=all.reduce((s,x)=>s+x[0],0);
- const h=w?(w.t==='freq'?'Around '+ft(+w.a):w.t==='intervall'?IV[w.a]:CH[w.a]?.[0]||NN[w.a])+' is still shaky.':n?(ok/n>=.8?'You’re hearing well.':'Your ear is warming up.'):'Nothing here yet.';
- const s=w?`You got it right ${w.x[0]} out of ${w.x[1]} times.`:n?`${ok} of ${n} answers were right.`:'After your first lesson you’ll see what you hear well and what you don’t.';
+ const low=s=>w.t==='abs'||w.t==='freq'||/\d/.test(s)?s:s.toLowerCase(),h=w?(w.b?`${say(w.t,w.a)} or ${low(say(w.t,w.b))}?`:(w.t==='freq'?'Around ':'')+say(w.t,w.a)+' is still shaky.'):n?(ok/n>=.8?'You’re hearing well.':'Your ear is warming up.'):'Nothing here yet.';
+ const s=w?(w.b?`You heard ${low(say(w.t,w.b))} instead of ${low(say(w.t,w.a))} ${w.n} times.`:`You got it right ${w.x[0]} out of ${w.x[1]} times.`):n?`${ok} of ${n} answers were right.`:'After your first lesson you’ll see what you hear well and what you don’t.';
  $('#m').innerHTML=`<section class="past"><header><h1>${words(h)}</h1><p>${s}</p>${w?`<button class="pri" data-a="train">${ic('play')}Practise this</button>`:n?'':`<button class="pri" data-a="start">${ic('play')}Start a lesson</button>`}</header>
- <div class="sets">${Object.keys(stat).filter(t=>Object.keys(stat[t]).length).map(t=>{const e=Object.keys(CH).concat(Object.keys(stat[t])).filter((a,j,l)=>stat[t][a]&&l.indexOf(a)===j),g=P[{ton:'ozean',intervall:'wald',akkord:'duene',freq:'daemmer'}[t]];return`<section><h2>${ic(t)}${AREA[t]}</h2><div class="bars n${e.length>8?12:e.length}">${e.map((a,j)=>{const v=rate(stat[t][a]);return`<div><u>${v} %</u><i style="--i:${j};height:${v*.7}%;background:linear-gradient(${g[2]},${g[1]} 25%,${g[0]} 75%,transparent)"></i><small>${t==='akkord'&&e.length>4?CH[a][3]:lab(t,a)}</small></div>`}).join('')}</div></section>`}).join('')}</div>
+ <div class="sets">${weeks()}${Object.keys(stat).filter(t=>Object.keys(stat[t]).length).map(t=>{const e=Object.keys(CH).concat(Object.keys(stat[t])).filter((a,j,l)=>stat[t][a]&&l.indexOf(a)===j),g=P[{ton:'ozean',abs:'glut',intervall:'wald',akkord:'duene',freq:'daemmer'}[t]];return`<section><h2>${ic(t==='abs'?'ton':t)}${t==='abs'?'Notes without a key':AREA[t]}</h2><div class="bars n${e.length>8?12:e.length}">${e.map((a,j)=>{const v=rate(stat[t][a]);return`<div><u>${v} %</u><i style="--i:${j};height:${v*.7}%;background:linear-gradient(${g[2]},${g[1]} 25%,${g[0]} 75%,transparent)"></i><small>${t==='akkord'&&e.length>4?CH[a][3]:lab(t,a)}</small></div>`}).join('')}</div></section>`}).join('')}</div>
 </section>`}
 // ---------- Einstieg: zeigen, hören, eine Frage, los ----------
 function intro(step=0){state='intro';stop();$('#nav').hidden=true;to.E=0;to.F=1.5;to.D=0;to.H=1;if(step!==1)pal('daemmer');else pal('silber');
@@ -173,54 +209,70 @@ const push=v=>{try{history[deep?'replaceState':'pushState']({v},'');deep=true}ca
 const go=v=>{if(v==='today'){if(deep)history.back();else today()}else{push(v);VIEW[v]()}};
 addEventListener('popstate',e=>{document.querySelector('.sheet')?.remove();const v=e.state?.v;deep=!!v&&v!=='today';if(VIEW[v])VIEW[v]();else{today();if(v)try{history.replaceState({v:'today'},'')}catch(x){}deep=false}});
 const shuffle=a=>{a=[...a];for(let j=a.length-1;j>0;j--){const n=Math.floor(Math.random()*(j+1));[a[j],a[n]]=[a[n],a[j]]}return a};
-const weighted=(t,pool)=>{const w=pool.map(a=>{const x=stat[t][t==='ton'?a%12:a];return x&&x[1]>1?1+3*(1-x[0]/x[1]):1.5});let r=Math.random()*w.reduce((a,b)=>a+b,0);return pool[w.findIndex(v=>(r-=v)<0)]??pick(pool)};
-function make(t,c,last){const k=K[c],q={t};let pool=t==='freq'?FQ:k[t];if(focus&&focus.t===t&&Math.random()<.5)q.a=t==='akkord'?focus.a:+focus.a;else do q.a=weighted(t,pool);while(pool.length>2&&last&&last.t===t&&last.a===q.a);
- if(t==='ton'){q.ref=c<4;q.pool=pool}
+const weighted=(t,pool,c)=>{const s=stat[t==='ton'&&c===4?'abs':t],w=pool.map(a=>{const x=s[t==='ton'?a%12:a];return x&&x[1]>1?1+3*(1-x[0]/x[1]):1.5});let r=Math.random()*w.reduce((a,b)=>a+b,0);return pool[w.findIndex(v=>(r-=v)<0)]??pick(pool)};
+function make(t,c,last,must,j=0){const k=K[c],q={t,c},pool=t==='freq'?FQ:k[t];
+ if(must!=null)q.a=pick(t==='ton'?pool.filter(x=>x%12===must):[must]);
+ else if(focus&&focus.t===t&&Math.random()<.65){const a=focus.b!=null&&Math.random()<.5?focus.b:focus.a,m=pool.filter(x=>String(t==='ton'?x%12:x)===a);q.a=m.length?pick(m):weighted(t,pool,c)}
+ else do q.a=weighted(t,pool,c);while(pool.length>2&&last&&last.t===t&&last.a===q.a);
+ if(t==='ton'){q.ref=c<4;q.pool=pool;const l=last?.key;q.key=c===0||c===4?0:c===1&&l!=null&&last.c===1&&j%5?l:pick(KEYS.filter(x=>x!==l))}
  if(t==='akkord'){q.r=50+Math.floor(Math.random()*10);q.o=pool}
  if(t==='intervall'){q.dir=c===3&&Math.random()<.5?-1:1;q.both=c===4;q.short=c===0;q.r=55+Math.floor(Math.random()*8)+(q.dir<0?9:0);q.o=(pool.length>4?shuffle(pool.filter(x=>x!==q.a)).sort((x,y)=>Math.abs(x-q.a)-Math.abs(y-q.a)).slice(0,3).concat(q.a):pool).slice().sort((x,y)=>x-y)}
  if(t==='freq'){q.a=Math.round(q.a*2**(Math.random()*.6-.3));q.db=k.freq.db*(k.freq.cut&&Math.random()<.5?-1.3:1);q.tol=k.freq.tol;q.song=songN++%2}
  return q}
-function start(){push('ask');audio().catch(()=>{});$('#nav').hidden=true;Q=[];for(let j=0;j<10;j++)Q.push(make(area==='test'?['akkord','ton','freq','intervall'][j%4]:area,klasse,Q[j-1]));i=0;res=[];ask()}
+function start(){push('ask');audio().catch(()=>{});$('#nav').hidden=true;Q=[];const again=area==='test'||focus?[]:due(area).slice(0,5);
+ for(let j=0;j<10;j++){const d=j%2?null:again.shift(),t=area==='test'?['akkord','ton','freq','intervall'][j%4]:area;Q.push(make(t,d?d.c:klasse,Q.findLast(x=>x.t===t),d?.a,j))}i=0;res=[];
+ if(!saved.phones&&Q.some(k=>k.t==='freq'))phones();else ask()}
+function phones(){state='hint';stop();pal('silber');to.E=0;to.D=0;to.H=1;$('#m').innerHTML=`<section class="intro"><div><span class="hint">${ic('today')}</span><h1>${words('Headphones on.')}</h1><p>Phone speakers barely play low frequencies. With headphones you’ll hear all of it.</p></div><button class="pri" data-a="phones">Continue${ic('next')}</button></section>`}
 const top=()=>`<div class="top"><button class="ic" data-a="view" data-v="today" aria-label="End lesson">${ic('x')}</button><div class="bar" aria-hidden="true">${Q.map((k,j)=>`<i style="${j<res.length?`background:${res[j]?P[color(k)][1]:'#ffffff80'}`:''}"></i>`).join('')}</div><button class="ic" data-a="again" aria-label="Play again">${ic('again')}</button></div>`;
 function ask(){state='ask';const k=Q[i];pal('silber');to.H=0;to.G=1;to.D=k.t==='freq'?0:.85;to.E=k.t==='freq'?1:0;to.F=k.t==='freq'?1.6:1.5;to.G=1;val=.5;to.X=.5;
- const q={akkord:k.o&&k.o.length===2?'Major or minor?':k.a in{grund:1,um1:1,um2:1}?'Which position?':'Which chord?',ton:'Which note?',intervall:k.both?'How far apart?':'How big is the leap?',freq:K[klasse].freq.cut?'Where does it change?':'Where is it louder?'}[k.t];let u='';
+ const q={akkord:k.o&&k.o.length===2?'Major or minor?':k.a in{grund:1,um1:1,um2:1}?'Which position?':'Which chord?',ton:'Which note?',intervall:k.both?'How far apart?':'How big is the leap?',freq:K[k.c].freq.cut?'Where does it change?':'Where is it louder?'}[k.t];let u='';
  if(k.o)u=`<div class="words n${k.o.length} ${k.o.some(x=>name({...k,a:x}).length>9)?'long':''}">${k.o.map(x=>`<button data-a="ans" data-v="${x}">${name({...k,a:x})}</button>`).join('')}</div>`;
- if(k.t==='ton'){const B=[[1,1],[3,2],[6,4],[8,5],[10,6]],two=k.pool.length>12,oct=(b,W)=>{const w=100/W.length,key=(n,c,st)=>`<button class="${c}" data-a="ans" data-v="${W.length===7?n:n%12}" ${k.pool.includes(W.length===7?n:n%12)?'':'disabled'} aria-label="${NN[n%12]}" style="${st}">${c==='wk'&&n%12===0?'C':''}</button>`;return`<div class="keys">${W.map((n,j)=>key(b+n,'wk',`left:calc(${j*w}% + 2px);width:calc(${w}% - 4px)`)).join('')}${B.map(([n,p])=>key(b+n,'bk',`left:${(p-.29)*w}%;width:${w*.58}%`)).join('')}</div>`};
-  u=`<div class="kb ${two?'two':''}">${two?oct(0,[0,2,4,5,7,9,11])+oct(12,[0,2,4,5,7,9,11]):oct(0,[0,2,4,5,7,9,11,12])}</div>`}
+ if(k.t==='ton'){const two=k.pool.length>12,W=[0,2,4,5,7,9,11],row=(from,to)=>{let x=0,R=[];for(let n=from;n<=to;n++){const p=(k.key+n)%12,w=W.includes(p);R.push({n,w,l:w?x:x-.29,r:w?x+1:x+.29});if(w)x++}
+   const a=Math.min(...R.map(e=>e.l)),s=Math.max(...R.map(e=>e.r))-a,pc=v=>(v/s*100).toFixed(3)+'%';return`<div class="keys">${R.map(e=>{const v=two?e.n:e.n%12;return`<button class="${e.w?'wk':'bk'}" data-a="ans" data-v="${v}" ${k.pool.includes(v)?'':'disabled'} aria-label="${spell(k.key,e.n)}" style="left:calc(${pc(e.l-a)} + ${e.w?2:0}px);width:calc(${pc(e.r-e.l)} - ${e.w?4:0}px)">${e.n%12?'':spell(k.key,0)}</button>`}).join('')}</div>`};
+  u=`<div class="kb ${two?'two':''}">${two?row(0,11)+row(12,23):row(0,12)}</div>`}
  if(k.t==='freq')u=`<div class="freq"><input id="fr" type="range" min="0" max="1" step=".005" value=".5" aria-label="Frequency"><div class="ax"><span>100 Hz</span><span>300</span><span>1 kHz</span><span>3 kHz</span><span>10 kHz</span></div><button class="pri" data-a="ans">Here</button></div>`;
- $('#m').innerHTML=`<section class="ask">${top()}<div class="mid${k.t==='freq'?' up':''}"><h2>${words(q)}</h2>${k.t==='freq'?`<div class="ab"><b class="on">Original</b><b>${K[klasse].freq.cut?'Changed':'Boosted'}</b></div><div class="freq"><output id="fo">${ft(fOf(.5))}</output></div>`:''}</div>${u}</section>`;
+ $('#m').innerHTML=`<section class="ask">${top()}<div class="mid${k.t==='freq'?' up':''}"><h2>${words(q)}</h2>${k.t==='freq'?`<div class="ab"><b class="on">Original</b><b>${K[k.c].freq.cut?'Changed':'Boosted'}</b></div><div class="freq"><output id="fo">${ft(fOf(.5))}</output></div>`:''}${k.t==='ton'&&k.ref?`<p class="soft">${spell(k.key,0)} major</p>`:''}</div>${u}</section>`;
  setTimeout(hear,i?250:500)}
 function hear(){const k=Q[i];if(state!=='ask'&&state!=='show')return;if(k.t==='freq'){eqLoop(k).catch(fail);return}fresh();notes(k)}
 const fail=()=>{const p=$('.mid h2');if(p)p.textContent='The sound isn’t loading. Check your connection.'};
 function answer(v){if(state!=='ask')return;const k=Q[i];let ok,said;if(k.t==='freq'){const f=fOf(val);ok=Math.abs(Math.log2(f/k.a))<=k.tol;said=ft(f);to.X=vOf(k.a);k.said=f}else{ok=String(k.a)===String(v);said=name({...k,a:k.t==='akkord'?v:+v});k.said=k.t==='akkord'?v:+v}
- state='show';res.push(ok);const st=stat[k.t],sk=k.t==='freq'?FQ.reduce((a,b)=>Math.abs(Math.log2(b/k.a))<Math.abs(Math.log2(a/k.a))?b:a):k.t==='ton'?k.a%12:k.a;(st[sk]??=[0,0])[1]++;if(ok)st[sk][0]++;save();
+ state='show';res.push(ok);learn(k,ok);
  if(k.t!=='freq'){fresh();notes(k,k.a,true)}else if(k.db<0)to.G=-1;
  if(ok){pal(color(k));pulse();to.D=k.t==='freq'?0:.6}else to.D=k.t==='freq'?0:.75;to.F=k.t==='akkord'?{duene:1.9,ozean:1.15,wald:1.5,daemmer:1.3,glut:2.1}[CH[k.a][1]]:k.t==='ton'?1.1+k.a%12*.09:k.t==='intervall'?1+k.a*.09:1.6;
- const d={akkord:k.t==='akkord'&&CH[k.a][2],ton:k.a%12?`${k.a%12} semitone${k.a%12>1?'s':''} above C.`:'Home.',intervall:k.a>1?k.a+' semitones.':'One semitone.',freq:`${k.db<0?'Cut':'Boosted'}. You said ${said}.`}[k.t];
+ const d={akkord:k.t==='akkord'&&CH[k.a][2],ton:k.ref?(k.a%12?`${DEG[k.a%12]} of ${spell(k.key,0)} major.`:`Home in ${spell(k.key,0)} major.`):'Heard without any help.',intervall:k.a>1?k.a+' semitones.':'One semitone.',freq:`${k.db<0?'Cut':'Boosted'}. You said ${said}.`}[k.t];
  $('#m').innerHTML=`<section class="ask">${top()}<div class="mid${k.t==='freq'?' up':''}" aria-live="polite"><span class="res" role="img" aria-label="${ok?'Right':'Wrong'}">${ic(ok?'check':'x')}</span><p class="big" style="--n:${Math.max(...name(k).split(/[ -]/).map(x=>x.length),5)}">${words(name(k))}</p><p class="soft">${ok?d:`You said ${said}.`}</p></div><div class="row" style="justify-content:center;min-height:48px;padding-bottom:5vh">${ok?'':`<button class="sec" data-a="cmp">${ic('cmp')}Compare</button>`}<button class="pri" data-a="next">Next${ic('next')}</button></div></section>`;$('.pri').focus({preventScroll:true});
- clearTimeout(timer);if(ok)timer=setTimeout(next,(k.t==='freq'?3200:k.t==='akkord'?4300:3100)+(isPad()&&k.t!=='freq'?900:0))}
+ clearTimeout(timer);if(ok)timer=setTimeout(next,(k.t==='freq'?3200:k.t==='akkord'?4300:k.t==='ton'?3900:3100)+(isPad()&&k.t!=='freq'?900:0))}
 function compare(){const k=Q[i];if(k.t==='freq'){const f=k.said;to.X=vOf(f);eqLoop(k,f);setTimeout(()=>{if(state==='show'&&Q[i]===k){to.X=vOf(k.a);eqLoop(k)}},6200);return}fresh();notes(k,k.said);const my=tok;setTimeout(()=>{if(my===tok)notes(k)},isPad()?4000:2900)}
 function next(){clearTimeout(timer);if(state!=='show')return;i++;i<Q.length?ask():end()}
 function end(){state='end';stop();const n=res.filter(Boolean).length,good=n>7;done[klasse][area]=Math.max(n,done[klasse][area]||0);to.E=0;to.G=1;to.D=.85;to.F=1.5;pal(good?K[klasse].p:'silber');pulse();focus=null;save();
- const s=n===10?'All in colour.':area==='test'&&good?`You passed ${K[klasse].n}.`:'The grey ones will come back more often.';
+ const s=n===10?'All in colour.':area==='test'&&good?`You passed ${K[klasse].n}.`:'The grey ones come back tomorrow.';
  $('#m').innerHTML=`<section class="end"><div class="mid"><p class="big">${words(n+' of 10')}</p><p class="soft">${s}</p><div class="row"><button class="pri" data-a="on">Next${ic('next')}</button><button class="sec" data-a="start">${ic('again')}Again</button></div></div><div class="strip">${Q.map((k,j)=>{const g=P[color(k)];return`<div class="${res[j]?'':'off'}" style="--i:${j};background:linear-gradient(transparent,${g[0]} 30%,${g[1]} 72%,${g[2]})">${name(k)}</div>`}).join('')}</div></section>`}
 const A={start,again:hear,cmp:compare,next,ans:b=>answer(b.v),view:b=>{if(b.v==='today')focus=null;if(b.v!==state)go(b.v)},
  area:b=>{area=b.v;focus=null;save();pulse();$('#hero').innerHTML=heroText();document.querySelectorAll('.panel [aria-pressed]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===area))},
  klasse:b=>{klasse=+b.v;area=nextArea(klasse);save();pulse();go('today')},
- on:()=>{if(area==='test'&&done[klasse].test>7&&klasse<4)klasse++;area=nextArea(klasse);save();go('today')},
- train:()=>{const w=weakest();area=w.t;const c=K.findIndex(k=>w.t==='freq'||k[w.t].map(String).includes(String(w.a)));if(c>-1&&w.t!=='freq')klasse=c;focus=w;start()},
+ on:()=>{if(area==='test'&&done[klasse].test>7&&klasse<4)klasse++;area=dueArea()||nextArea(klasse);save();go('today')},
+ train:()=>{const w=weakest(),t=w.t==='abs'?'ton':w.t;area=t;if(t!=='freq'){const has=c=>[w.a,w.b??w.a].every(a=>K[c][t].some(x=>String(t==='ton'?x%12:x)===a));klasse=w.t==='abs'?4:[0,1,2,3,4].find(has)??home(t,w.a)}focus={t,a:w.a,b:w.b};start()},
+ phones:()=>{saved.phones=true;save();ask()},
+ // Sichern: am Handy über das Teilen-Menü, sonst als Download
+ backup:async()=>{const d=new Date(),f=new File([dump()],`pitch-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`,{type:'application/json'});
+  if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[f]}))try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9e3)},
+ restore:()=>{const f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{let r;try{r=JSON.parse(await f.files[0].text())}catch(e){}
+   const ok=r&&r.v===1&&r.stat&&r.done,c=clean(r),n=ok?Object.values(c.stat).flatMap(o=>Object.values(o)).reduce((s,x)=>s+x[1],0):0;backup_=ok?c:null;
+   open(ok?'Restore progress?':'That didn’t work',ok?`<p class="soft">This backup holds ${n} answers. It replaces the progress on this device.</p><button class="pri" data-a="restoreNow">Replace my progress</button>`:'<p class="soft">This file isn’t a Pitch backup.</p><button class="pri" data-a="close">Done</button>')};f.click()},
+ restoreNow:()=>{try{localStorage.setItem(KEY,JSON.stringify({...backup_,intro:true}));location.reload()}catch(e){A.close()}},
  settings:()=>{push('settings');settings()},
  sound:async b=>{voice=b.v;save();document.querySelectorAll('.pick button').forEach(x=>x.setAttribute('aria-checked',x.dataset.v===voice));await audio().catch(()=>{});fresh();chord([57,60,64,69],0,2.2)},
  intro:b=>intro(+b.v),tour:()=>{$('.sheet')?.remove();try{history.replaceState({v:'today'},'')}catch(e){}deep=false;intro()},level:b=>{klasse=+b.v;area='akkord';save();today();start()},
  demo:async b=>{await audio().catch(()=>{});fresh();notes({t:'akkord',a:b.v,r:57});pal(CH[b.v][1]);pulse();document.querySelectorAll('.intro .words button').forEach(x=>x.classList.toggle('heard',x.dataset.v===b.v))},
  install:async()=>{if(prompt_){prompt_.prompt();prompt_=null;return}const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent);sheet('Add to Home Screen',ios?['Open this page in Safari','Tap Share, the square with the arrow','Choose Add to Home Screen']:['Open your browser’s menu','Choose Install app or Add to Home Screen'])},
  close:()=>{stop();$('.sheet')?.remove();if(deep)history.back()},
- reset:b=>{const x=document.querySelector('[data-a=reset]');if(x.dataset.sure){for(const t in stat)stat[t]={};done.forEach((_,c)=>done[c]={});save();A.close()}else{x.dataset.sure=1;x.lastChild.textContent='Tap again to delete everything'}}};
-let prompt_=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt_=e});
+ reset:b=>{const x=document.querySelector('[data-a=reset]');if(x.dataset.sure){for(const o of[stat,conf,rep])for(const t in o)o[t]={};for(const d in days)delete days[d];done.forEach((_,c)=>done[c]={});save();A.close()}else{x.dataset.sure=1;x.lastChild.textContent='Tap again to delete everything'}}};
+let prompt_=null,backup_=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt_=e});
 const open=(h,body)=>{$('.sheet')?.remove();$('#app').insertAdjacentHTML('beforeend',`<div class="sheet" role="dialog" aria-modal="true" aria-label="${h}"><div><header><h2>${h}</h2><button class="ic" data-a="close" aria-label="Close">${ic('x')}</button></header>${body}</div></div>`);$('.sheet .ic').focus({preventScroll:true})};
 const sheet=(h,l)=>open(h,`<ol>${l.map(x=>`<li>${x}</li>`).join('')}</ol><button class="pri" data-a="close">Done</button>`);
 const settings=()=>open('Settings',`<h3>Sound</h3><div class="pick" role="radiogroup" aria-label="Sound">${Object.entries(SOUNDS).map(([k,[n,d]])=>`<button role="radio" data-a="sound" data-v="${k}" aria-checked="${k===voice}">${ic(k==='piano'?'akkord':k)}<span><b>${n}</b>${d}</span>${ic('check')}</button>`).join('')}</div><p class="cred">For notes, intervals and chords. Frequencies always use music.</p>
- <div class="links">${canInstall()?`<button data-a="install">${ic('install')}Add to Home Screen</button>`:''}<button data-a="tour">${ic('tour')}Show intro</button>${Object.values(stat).some(o=>Object.keys(o).length)?`<button data-a="reset">${ic('reset')}Reset progress</button>`:''}</div><p class="cred">Free, no account. Your progress stays on this device.</p><p class="cred">Piano: <a href="https://archive.org/details/SalamanderGrandPianoV3">Salamander Grand Piano</a> by Alexander Holm, bass and guitar from <a href="https://github.com/nbrosowsky/tonejs-instruments">tonejs-instruments</a>, both <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, edited. Drums from <a href="https://sonic-pi.net">Sonic Pi</a>, CC0.</p>`);
+ <div class="links">${canInstall()?`<button data-a="install">${ic('install')}Add to Home Screen</button>`:''}${window.top===window?`<button data-a="backup">${ic('backup')}Back up progress</button><button data-a="restore">${ic('restore')}Restore a backup</button>`:''}<button data-a="tour">${ic('tour')}Show intro</button>${Object.values(stat).some(o=>Object.keys(o).length)?`<button data-a="reset">${ic('reset')}Reset progress</button>`:''}</div><p class="cred">Free, no account. Your progress stays on this device.</p><p class="cred">Piano: <a href="https://archive.org/details/SalamanderGrandPianoV3">Salamander Grand Piano</a> by Alexander Holm, bass and guitar from <a href="https://github.com/nbrosowsky/tonejs-instruments">tonejs-instruments</a>, both <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, edited. Drums from <a href="https://sonic-pi.net">Sonic Pi</a>, CC0.</p>`);
 document.addEventListener('click',e=>{if(e.target.classList.contains('sheet'))A.close()});
 // iPhone hält den Ton nach Anrufen oder App-Wechsel an: beim nächsten Tippen weiter. Kein Zoom.
 addEventListener('pointerdown',()=>{if(ac&&ac.state!=='running')ac.resume().catch(()=>{})},true);
@@ -232,7 +284,7 @@ document.addEventListener('input',e=>{if(e.target.id==='fr')setV(+e.target.value
 let drag=false;const mv=e=>{const r=$('#fr').getBoundingClientRect();setV((e.clientX-r.left)/r.width)};
 document.addEventListener('pointerdown',e=>{if(state==='ask'&&Q[i].t==='freq'&&!e.target.closest('button,input')){drag=true;mv(e)}});addEventListener('pointermove',e=>{if(drag&&$('#fr'))mv(e)});addEventListener('pointerup',()=>drag=false);addEventListener('pointercancel',()=>drag=false);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){stop();clearTimeout(timer)}});
-addEventListener('resize',size);new ResizeObserver(size).observe(cv);document.querySelectorAll('#nav button').forEach(b=>b.insertAdjacentHTML('afterbegin',ic(b.dataset.v)));size();saved.intro?today():intro();requestAnimationFrame(frame);
+addEventListener('resize',size);new ResizeObserver(size).observe(cv);document.querySelectorAll('#nav button').forEach(b=>b.insertAdjacentHTML('afterbegin',ic(b.dataset.v)));size();if(saved.intro){area=dueArea()||area;today()}else intro();requestAnimationFrame(frame);
 // Offline und auf dem Home-Bildschirm
 if('serviceWorker'in navigator&&location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker?.register('sw.js').catch(()=>{});
 if(!canInstall())navigator.storage?.persist?.().catch(()=>{});

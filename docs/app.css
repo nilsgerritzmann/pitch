@@ -102,6 +102,11 @@ nav::before{content:"";position:absolute;z-index:-1;inset:-34px -60px calc(-20px
 .sheet>div{max-height:92%;overflow:auto}.sheet header{display:flex;align-items:center;justify-content:space-between;margin:-6px -8px 16px 0}.sheet h3{margin:0 0 10px;font-size:15px;font-weight:500;color:#b4b4ba}
 .pick{display:grid;gap:2px;margin-bottom:12px;padding:5px;border-radius:18px;background:#0e0e10}.pick button{display:flex;align-items:center;gap:14px;min-height:62px;padding:8px 14px;border-radius:14px;text-align:start;color:#a9a9b0;transition:background .2s}.pick span{flex:1;font-size:15px;line-height:1.35}.pick b{display:block;font-size:17px;font-weight:500;color:#e4e4e8}.pick svg:last-child{opacity:0;color:#fff}.pick [aria-checked=true]{background:#ffffff17;color:#d2d2d8}.pick [aria-checked=true] svg:last-child{opacity:1}
 .sheet .links{margin:20px 0 8px;display:grid;gap:0}.sheet .links button{text-decoration:none}.sheet .cred{margin-top:6px}
+/* Verlauf über Wochen */
+.bars div{max-width:110px}
+.curve{width:100%;height:auto;stroke-width:0;overflow:visible}.curve text{fill:#fff;font-size:15px;font-weight:500;stroke:none}.curve .dim{fill:#b4b4ba;font-weight:400;font-size:14px}.curve circle{fill:#fff;stroke:none}
+.days{display:flex;gap:7px;margin:16px 0 8px}.days i{flex:1;max-width:38px;aspect-ratio:1;display:grid;place-items:center;border-radius:50%;background:#ffffff14;color:#b4b4ba;font-style:normal;font-size:14px}.days .on{background:#fafafa;color:#0b0b0b;font-weight:500}.days .now{box-shadow:0 0 0 2px #0b0b0b,0 0 0 3.5px #ffffff8c}
+.sets .soft{font-size:15px}.hint svg{width:44px;height:44px;margin-bottom:18px;stroke-width:1.4}.sheet .soft{margin-bottom:22px}
 /* Einstieg */
 .intro{height:100%;padding:calc(24px + var(--t)) 20px calc(28px + var(--b));display:grid;grid-template-rows:1fr auto;gap:28px;overflow:auto}
 .intro>div{align-self:end}.intro h1{font-size:clamp(44px,13.5cqw,62px)}.intro p{margin-top:14px;color:#c8c8ce;max-width:23em}.intro .pri{width:100%;min-height:54px}
